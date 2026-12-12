@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18324b">
+  <meta name="description" content="Private, offline student observation tracker for IT classes.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>IT Class Tracker</title>
+  <style>
+    :root{--navy:#18324b;--blue:#27628a;--bg:#f3f6f8;--card:#fff;--ink:#17232d;--muted:#61717e;--line:#d9e1e7;--green:#26734d;--red:#a33b36;--amber:#9a6416}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    header{background:var(--navy);color:#fff;padding:18px 16px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0002}
+    header .top{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:20px;margin:0;font-weight:750} header p{margin:3px 0 0;color:#d4e2ed;font-size:12px}
+    main{max-width:760px;margin:0 auto;padding:16px 14px 90px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;margin:0 0 13px;box-shadow:0 1px 2px #12202b08}
+    h2{font-size:17px;margin:0 0 12px} h3{font-size:15px;margin:0 0 8px}
+    label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+    input,textarea,select{width:100%;border:1px solid #bdc9d2;border-radius:10px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)}
+    textarea{min-height:110px;resize:vertical}
+    button{border:0;border-radius:10px;padding:11px 14px;background:var(--blue);color:white;font:650 14px system-ui;cursor:pointer}
+    button.secondary{background:#e8eef3;color:var(--navy);border:1px solid var(--line)}
+    button.danger{background:#fff0ef;color:var(--red);border:1px solid #f0c7c4}
+    button.small{padding:8px 10px;font-size:12px}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+    .row .fixed{flex:0 0 auto}
+    .muted{color:var(--muted);font-size:13px}.tiny{font-size:11px;color:var(--muted)}
+    .class-list,.student-list{display:grid;gap:8px}
+    .class-item,.student-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#fff}
+    .class-item strong,.student-item strong{display:block}
+    .class-item small,.student-item small{color:var(--muted)}
+    .student-item button{flex:0 0 auto}
+    .pill{display:inline-block;background:#eaf1f6;color:#31546d;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700}
+    .hidden{display:none!important}
+    .back{background:transparent;color:#fff;border:1px solid #ffffff55;padding:7px 10px}
+    .rating{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+    .rating button{background:#edf1f4;color:#30414d;border:1px solid #d5dee5;padding:13px 4px;font-size:17px}
+    .rating button.selected{background:var(--green);color:white;border-color:var(--green)}
+    .rating-caption{display:flex;justify-content:space-between;gap:6px;margin-top:5px;color:var(--muted);font-size:10px}
+    .obs{border-left:3px solid #9bb5c7;padding:8px 10px;margin:8px 0;background:#f7f9fa;border-radius:0 8px 8px 0}
+    .obs strong{font-size:13px}.obs p{margin:4px 0 0;font-size:13px;white-space:pre-wrap}
+    .toolbar{display:flex;gap:7px;flex-wrap:wrap}.toolbar button{flex:1}
+    .notice{background:#fff8e9;border:1px solid #ecd8a8;color:#654b1c;padding:10px 12px;border-radius:10px;font-size:12px}
+    .good{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+    footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:9px 14px calc(9px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:4}
+    footer span{font-size:11px;color:var(--muted);max-width:740px;width:100%;text-align:center}
+    .empty{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+    @media(min-width:600px){main{padding-top:22px}.card{padding:18px}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>IT Class Tracker</h1><p>Private classroom observations · works offline</p></div>
+    <button id="homeBtn" class="back hidden" type="button">Classes</button>
+  </div>
+</header>
+<main>
+  <section id="homeView">
+    <div class="card">
+      <h2>Your classes</h2>
+      <p class="muted">Create a class, then paste the student names from your register. One name per line.</p>
+      <div class="row">
+        <div><label for="className">Class name</label><input id="className" placeholder="e.g. 3A"></div>
+        <div class="fixed" style="align-self:end"><button id="addClass">Add class</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Class list</h2>
+      <div id="classList" class="class-list"><div class="empty">No classes yet. Add your first class above.</div></div>
+    </div>
+    <div class="card">
+      <h2>Backup and export</h2>
+      <p class="muted">Keep a backup somewhere other than this phone. A full backup preserves everything; CSV files are for opening in Excel.</p>
+      <div class="toolbar">
+        <button id="backupBtn">Download full backup</button>
+        <button id="csvAllBtn" class="secondary">Export all observations (CSV)</button>
+      </div>
+      <label for="restoreFile">Restore a full backup</label>
+      <input id="restoreFile" type="file" accept=".json,application/json">
+      <p class="tiny">Restoring replaces the data currently in this app. Export a backup first if you want to keep it.</p>
+    </div>
+    <div class="notice">Important: deleting browser data, clearing site storage or uninstalling/resetting the browser may erase the app's records. Make regular backups.</div>
+  </section>
+
+  <section id="classView" class="hidden">
+    <div class="card">
+      <div class="row">
+        <div><h2 id="classTitle">Class</h2><p id="classSummary" class="muted"></p></div>
+        <button id="renameClass" class="secondary small fixed">Rename</button>
+      </div>
+      <label for="studentPaste">Add or paste student names</label>
+      <textarea id="studentPaste" placeholder="Alex Smith&#10;Jamie Brown&#10;Taylor Jones"></textarea>
+      <div class="row">
+        <button id="addStudents">Add names</button>
+        <button id="replaceStudents" class="secondary">Replace class list</button>
+      </div>
+      <p class="tiny">One name per line. Pasting an existing name again will not create a duplicate. Replacing the list does not delete existing observations for students whose names remain unchanged.</p>
+    </div>
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Students</h2><span id="studentCount" class="pill">0 students</span></div>
+      <div id="studentList" class="student-list" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Class activity</h2>
+      <div id="classActivity" class="muted">No observations yet.</div>
+    </div>
+  </section>
+
+  <section id="studentView" class="hidden">
+    <div class="card">
+      <div class="row">
+        <div><h2 id="studentTitle">Student</h2><p id="studentSub" class="muted"></p></div>
+        <button id="studentBack" class="secondary small fixed">Back</button>
+      </div>
+      <label for="topic">Topic / skill observed</label>
+      <input id="topic" placeholder="e.g. Excel filters">
+      <label>Technical ability</label>
+      <div class="rating" data-rating="technical">
+        <button type="button" data-value="0">0</button><button type="button" data-value="1">1</button><button type="button" data-value="2">2</button><button type="button" data-value="3">3</button>
+      </div><div class="rating-caption"><span>Not demonstrated</span><span>Independent</span></div>
+      <label>Problem-solving</label>
+      <div class="rating" data-rating="problem">
+        <button type="button" data-value="0">0</button><button type="button" data-value="1">1</button><button type="button" data-value="2">2</button><button type="button" data-value="3">3</button>
+      </div><div class="rating-caption"><span>Needs help</span><span>Independent</span></div>
+      <label>Independence</label>
+      <div class="rating" data-rating="independence">
+        <button type="button" data-value="0">0</button><button type="button" data-value="1">1</button><button type="button" data-value="2">2</button><button type="button" data-value="3">3</button>
+      </div><div class="rating-caption"><span>Needs guidance</span><span>Works alone</span></div>
+      <label for="notes">Notes / evidence</label>
+      <textarea id="notes" placeholder="What did the student do? What help did they need?"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button id="saveObservation">Save observation</button>
+        <button id="clearForm" class="secondary">Clear</button>
+      </div>
+      <p class="tiny">Rating guide: 0 = not yet demonstrated · 1 = considerable help · 2 = occasional help · 3 = independent.</p>
+    </div>
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Observation history</h2><span id="obsCount" class="pill">0 records</span></div>
+      <div id="history"></div>
+    </div>
+    <div class="toolbar">
+      <button id="nextStudent" class="secondary">Save & next student →</button>
+    </div>
+  </section>
+</main>
+<footer><span id="saveStatus">Data is stored on this device. Make regular backups.</span></footer>
+<script>
+const KEY='itClassTracker_v1';
+let data={version:1,classes:[]}, currentClassId=null, currentStudentId=null;
+let ratings={technical:null,problem:null,independence:null};
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.classes))data=x;}catch(e){console.warn(e)}}
+function persist(msg='Saved on this device'){localStorage.setItem(KEY,JSON.stringify(data));$('saveStatus').textContent=msg+' · '+new Date().toLocaleTimeString();}
+function cls(){return data.classes.find(c=>c.id===currentClassId)}
+function stu(){return cls()?.students.find(s=>s.id===currentStudentId)}
+function show(view){['homeView','classView','studentView'].forEach(id=>$(id).classList.toggle('hidden',id!==view));$('homeBtn').classList.toggle('hidden',view==='homeView')}
+function renderHome(){
+ show('homeView');$('classList').innerHTML='';
+ if(!data.classes.length){$('classList').innerHTML='<div class="empty">No classes yet. Add your first class above.</div>';return}
+ data.classes.forEach(c=>{
+  const count=c.students.length, obs=c.students.reduce((n,s)=>n+s.observations.length,0);
+  const el=document.createElement('div');el.className='class-item';
+  el.innerHTML=`<div><strong>${esc(c.name)}</strong><small>${count} students · ${obs} observations</small></div><div class="row" style="flex:0 0 auto"><button class="small" data-open="${c.id}">Open</button><button class="small danger" data-delete="${c.id}">Delete</button></div>`;
+  $('classList').append(el);
+ });
+}
+function renderClass(){
+ const c=cls();if(!c){renderHome();return}show('classView');$('classTitle').textContent=c.name;$('classSummary').textContent=`${c.students.length} students · ${c.students.reduce((n,s)=>n+s.observations.length,0)} observations recorded`;
+ $('studentCount').textContent=c.students.length+' students';$('studentList').innerHTML='';
+ if(!c.students.length)$('studentList').innerHTML='<div class="empty">Paste your class list above to get started.</div>';
+ c.students.forEach(s=>{
+  const el=document.createElement('div');el.className='student-item';
+  const last=s.observations.at(-1);
+  el.innerHTML=`<div><strong>${esc(s.name)}</strong><small>${last?'Last observed: '+esc(new Date(last.date).toLocaleDateString()):'Not observed yet'} · ${s.observations.length} records</small></div><button class="small" data-student="${s.id}">Observe</button>`;
+  $('studentList').append(el);
+ });
+ const all=c.students.flatMap(s=>s.observations.map(o=>({...o,student:s.name}))).sort((a,b)=>b.date-a.date).slice(0,5);
+ $('classActivity').innerHTML=all.length?all.map(o=>`<div class="obs"><strong>${esc(o.student)} · ${esc(o.topic||'General observation')}</strong><p>${esc(new Date(o.date).toLocaleString())}${o.notes?' — '+esc(o.notes):''}</p></div>`).join(''):'No observations yet.';
+}
+function setRating(key,val){ratings[key]=Number(val);document.querySelectorAll(`[data-rating="${key}"] button`).forEach(b=>b.classList.toggle('selected',Number(b.dataset.value)===ratings[key]));}
+function clearForm(){ratings={technical:null,problem:null,independence:null};['technical','problem','independence'].forEach(k=>setRating(k,-1));$('topic').value='';$('notes').value='';}
+function renderStudent(){
+ const c=cls(),s=stu();if(!c||!s){renderClass();return}show('studentView');$('studentTitle').textContent=s.name;$('studentSub').textContent=c.name;
+ $('obsCount').textContent=s.observations.length+' records';
+ $('history').innerHTML=s.observations.length?s.observations.slice().reverse().map(o=>`<div class="obs"><strong>${esc(new Date(o.date).toLocaleString())} · ${esc(o.topic||'General')}</strong><p>Technical ${o.technical} / 3 · Problem-solving ${o.problem} / 3 · Independence ${o.independence} / 3</p>${o.notes?`<p>${esc(o.notes)}</p>`:''}</div>`).join(''):'<div class="empty">No observations recorded for this student.</div>';
+ clearForm();
+}
+function parseNames(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+function addClass(){const name=$('className').value.trim();if(!name)return alert('Enter a class name.');if(data.classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return alert('That class already exists.');data.classes.push({id:uid(),name,students:[]});$('className').value='';persist();renderHome()}
+function addNames(replace=false){
+ const c=cls(),names=parseNames($('studentPaste').value);if(!c)return;if(!names.length)return alert('Paste at least one student name.');
+ if(replace&&!confirm('Replace the current student list? Existing records for names retained in the new list will be preserved.'))return;
+ const old=c.students;const list=replace?[]:old.slice();
+ names.forEach(name=>{if(!list.some(s=>s.name.toLowerCase()===name.toLowerCase())){const match=old.find(s=>s.name.toLowerCase()===name.toLowerCase());list.push(match||{id:uid(),name,observations:[]})}});
+ c.students=list;$('studentPaste').value='';persist('Class list saved');renderClass();
+}
+function saveObs(){
+ const s=stu();if(!s)return;
+ if(Object.values(ratings).some(v=>v===null||v<0))return alert('Please select a rating in all three categories.');
+ const o={id:uid(),date:new Date().toISOString(),topic:$('topic').value.trim(),technical:ratings.technical,problem:ratings.problem,independence:ratings.independence,notes:$('notes').value.trim()};
+ s.observations.push(o);persist('Observation saved');renderStudent();
+}
+function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function backup(){download('IT-Class-Tracker-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(data,null,2),'application/json')}
+function csvEscape(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function exportCSV(){
+ const rows=[['Class','Student','Date','Topic','Technical ability','Problem-solving','Independence','Notes']];
+ data.classes.forEach(c=>c.students.forEach(s=>s.observations.forEach(o=>rows.push([c.name,s.name,o.date,o.topic,o.technical,o.problem,o.independence,o.notes]))));
+ const csv='\ufeff'+rows.map(r=>r.map(csvEscape).join(';')).join('\r\n');
+ download('IT-Class-Tracker-observations.csv',csv,'text/csv;charset=utf-8');
+}
+$('addClass').onclick=addClass;
+$('classList').onclick=e=>{const open=e.target.dataset.open,del=e.target.dataset.delete;if(open){currentClassId=open;renderClass()}if(del&&confirm('Delete this class and all its student records?')){data.classes=data.classes.filter(c=>c.id!==del);persist();renderHome()}};
+$('homeBtn').onclick=renderHome;
+$('addStudents').onclick=()=>addNames(false);$('replaceStudents').onclick=()=>addNames(true);
+$('studentList').onclick=e=>{const id=e.target.dataset.student;if(id){currentStudentId=id;renderStudent()}};
+$('studentBack').onclick=renderClass;
+$('renameClass').onclick=()=>{const c=cls(),n=prompt('New class name:',c.name);if(n&&n.trim()){c.name=n.trim();persist();renderClass()}};
+document.querySelectorAll('.rating').forEach(group=>group.addEventListener('click',e=>{if(e.target.dataset.value!==undefined)setRating(group.dataset.rating,e.target.dataset.value)}));
+$('saveObservation').onclick=saveObs;$('clearForm').onclick=clearForm;
+$('nextStudent').onclick=()=>{const c=cls(),idx=c.students.findIndex(s=>s.id===currentStudentId);if(Object.values(ratings).some(v=>v!==null)||$('topic').value||$('notes').value){if(!confirm('You have an unsaved observation. Leave without saving?'))return}if(idx>=0&&idx<c.students.length-1){currentStudentId=c.students[idx+1].id;renderStudent()}else alert('You have reached the end of the class list.')};
+$('backupBtn').onclick=backup;$('csvAllBtn').onclick=exportCSV;
+$('restoreFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const parsed=JSON.parse(await f.text());if(!parsed||!Array.isArray(parsed.classes))throw new Error('Invalid backup');if(!confirm('Restore this backup? This will replace all current app data.'))return;data=parsed;persist('Backup restored');renderHome();alert('Backup restored successfully.')}catch(err){alert('Could not restore this file. Please choose a valid IT Class Tracker JSON backup.')}e.target.value=''};
+load();renderHome();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
