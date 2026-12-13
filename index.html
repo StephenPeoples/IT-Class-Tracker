@@ -104,10 +104,6 @@
       <div class="row"><h2 style="margin:0">Students</h2><span id="studentCount" class="pill">0 students</span></div>
       <div id="studentList" class="student-list" style="margin-top:12px"></div>
     </div>
-    <div class="card">
-      <h2>Class activity</h2>
-      <div id="classActivity" class="muted">No observations yet.</div>
-    </div>
   </section>
 
   <section id="studentView" class="hidden">
@@ -116,8 +112,6 @@
         <div><h2 id="studentTitle">Student</h2><p id="studentSub" class="muted"></p></div>
         <button id="studentBack" class="secondary small fixed">Back</button>
       </div>
-      <label for="topic">Topic / skill observed</label>
-      <input id="topic" placeholder="e.g. Excel filters">
       <label>Technical ability</label>
       <div class="rating" data-rating="technical">
         <button type="button" data-value="0">0</button><button type="button" data-value="1">1</button><button type="button" data-value="2">2</button><button type="button" data-value="3">3</button>
@@ -139,17 +133,14 @@
       <p class="tiny">Rating guide: 0 = not yet demonstrated · 1 = considerable help · 2 = occasional help · 3 = independent.</p>
     </div>
     <div class="card">
-      <div class="row"><h2 style="margin:0">Observation history</h2><span id="obsCount" class="pill">0 records</span></div>
+      <h2>Observation history</h2>
       <div id="history"></div>
-    </div>
-    <div class="toolbar">
-      <button id="nextStudent" class="secondary">Save & next student →</button>
     </div>
   </section>
 </main>
 <footer><span id="saveStatus">Data is stored on this device. Make regular backups.</span></footer>
 <script>
-const KEY='itClassTracker_v1';
+const KEY='itClassTracker_v1'; // Keep the storage key so existing Version 1 data remains available.
 let data={version:1,classes:[]}, currentClassId=null, currentStudentId=null;
 let ratings={technical:null,problem:null,independence:null};
 const $=id=>document.getElementById(id);
@@ -164,31 +155,43 @@ function renderHome(){
  show('homeView');$('classList').innerHTML='';
  if(!data.classes.length){$('classList').innerHTML='<div class="empty">No classes yet. Add your first class above.</div>';return}
  data.classes.forEach(c=>{
-  const count=c.students.length, obs=c.students.reduce((n,s)=>n+s.observations.length,0);
+  const count=c.students.length;
   const el=document.createElement('div');el.className='class-item';
-  el.innerHTML=`<div><strong>${esc(c.name)}</strong><small>${count} students · ${obs} observations</small></div><div class="row" style="flex:0 0 auto"><button class="small" data-open="${c.id}">Open</button><button class="small danger" data-delete="${c.id}">Delete</button></div>`;
+  el.innerHTML=`<div><strong>${esc(c.name)}</strong><small>${count} students</small></div><div class="row" style="flex:0 0 auto"><button class="small" data-open="${c.id}">Open</button><button class="small danger" data-delete="${c.id}">Delete</button></div>`;
   $('classList').append(el);
  });
 }
+function lastObservation(student){
+ return student.observations.reduce((latest,o)=>{
+  const t=Date.parse(o.date);
+  return Number.isFinite(t) && (latest===null || t>latest) ? t : latest;
+ },null);
+}
 function renderClass(){
- const c=cls();if(!c){renderHome();return}show('classView');$('classTitle').textContent=c.name;$('classSummary').textContent=`${c.students.length} students · ${c.students.reduce((n,s)=>n+s.observations.length,0)} observations recorded`;
+ const c=cls();if(!c){renderHome();return}show('classView');$('classTitle').textContent=c.name;$('classSummary').textContent=`${c.students.length} students`;
  $('studentCount').textContent=c.students.length+' students';$('studentList').innerHTML='';
- if(!c.students.length)$('studentList').innerHTML='<div class="empty">Paste your class list above to get started.</div>';
- c.students.forEach(s=>{
+ if(!c.students.length){$('studentList').innerHTML='<div class="empty">Paste your class list above to get started.</div>';return}
+ const now=Date.now(),fourteenDays=14*24*60*60*1000;
+ const ordered=c.students.map((student,index)=>({student,index,last:lastObservation(student)})).sort((a,b)=>{
+  const group=x=>x.last===null?0:(now-x.last>fourteenDays || now<x.last?1:2);
+  const ga=group(a),gb=group(b);if(ga!==gb)return ga-gb;
+  if(ga===1)return a.last-b.last; // Longest overdue first.
+  if(ga===2)return a.last-b.last; // Within the recent group, newest observations settle at the bottom.
+  return a.student.name.localeCompare(b.student.name);
+ });
+ ordered.forEach(({student:s,last})=>{
   const el=document.createElement('div');el.className='student-item';
-  const last=s.observations.at(-1);
-  el.innerHTML=`<div><strong>${esc(s.name)}</strong><small>${last?'Last observed: '+esc(new Date(last.date).toLocaleDateString()):'Not observed yet'} · ${s.observations.length} records</small></div><button class="small" data-student="${s.id}">Observe</button>`;
+  let status='Not assessed yet';
+  if(last!==null){status=(now-last<=fourteenDays && now>=last)?'Recently assessed':'Needs assessment';}
+  el.innerHTML=`<div><strong>${esc(s.name)}</strong><small>${esc(status)}</small></div><button class="small" data-student="${s.id}">Observe</button>`;
   $('studentList').append(el);
  });
- const all=c.students.flatMap(s=>s.observations.map(o=>({...o,student:s.name}))).sort((a,b)=>b.date-a.date).slice(0,5);
- $('classActivity').innerHTML=all.length?all.map(o=>`<div class="obs"><strong>${esc(o.student)} · ${esc(o.topic||'General observation')}</strong><p>${esc(new Date(o.date).toLocaleString())}${o.notes?' — '+esc(o.notes):''}</p></div>`).join(''):'No observations yet.';
 }
 function setRating(key,val){ratings[key]=Number(val);document.querySelectorAll(`[data-rating="${key}"] button`).forEach(b=>b.classList.toggle('selected',Number(b.dataset.value)===ratings[key]));}
-function clearForm(){ratings={technical:null,problem:null,independence:null};['technical','problem','independence'].forEach(k=>setRating(k,-1));$('topic').value='';$('notes').value='';}
+function clearForm(){ratings={technical:null,problem:null,independence:null};['technical','problem','independence'].forEach(k=>setRating(k,-1));$('notes').value='';}
 function renderStudent(){
  const c=cls(),s=stu();if(!c||!s){renderClass();return}show('studentView');$('studentTitle').textContent=s.name;$('studentSub').textContent=c.name;
- $('obsCount').textContent=s.observations.length+' records';
- $('history').innerHTML=s.observations.length?s.observations.slice().reverse().map(o=>`<div class="obs"><strong>${esc(new Date(o.date).toLocaleString())} · ${esc(o.topic||'General')}</strong><p>Technical ${o.technical} / 3 · Problem-solving ${o.problem} / 3 · Independence ${o.independence} / 3</p>${o.notes?`<p>${esc(o.notes)}</p>`:''}</div>`).join(''):'<div class="empty">No observations recorded for this student.</div>';
+ $('history').innerHTML=s.observations.length?s.observations.slice().reverse().map(o=>`<div class="obs"><strong>${esc(new Date(o.date).toLocaleString())}</strong><p>Technical ${o.technical} / 3 · Problem-solving ${o.problem} / 3 · Independence ${o.independence} / 3</p>${o.notes?`<p>${esc(o.notes)}</p>`:''}</div>`).join(''):'<div class="empty">No observations recorded for this student.</div>';
  clearForm();
 }
 function parseNames(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
@@ -203,15 +206,15 @@ function addNames(replace=false){
 function saveObs(){
  const s=stu();if(!s)return;
  if(Object.values(ratings).some(v=>v===null||v<0))return alert('Please select a rating in all three categories.');
- const o={id:uid(),date:new Date().toISOString(),topic:$('topic').value.trim(),technical:ratings.technical,problem:ratings.problem,independence:ratings.independence,notes:$('notes').value.trim()};
+ const o={id:uid(),date:new Date().toISOString(),technical:ratings.technical,problem:ratings.problem,independence:ratings.independence,notes:$('notes').value.trim()};
  s.observations.push(o);persist('Observation saved');renderStudent();
 }
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function backup(){download('IT-Class-Tracker-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(data,null,2),'application/json')}
 function csvEscape(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function exportCSV(){
- const rows=[['Class','Student','Date','Topic','Technical ability','Problem-solving','Independence','Notes']];
- data.classes.forEach(c=>c.students.forEach(s=>s.observations.forEach(o=>rows.push([c.name,s.name,o.date,o.topic,o.technical,o.problem,o.independence,o.notes]))));
+ const rows=[['Class','Student','Date','Technical ability','Problem-solving','Independence','Notes']];
+ data.classes.forEach(c=>c.students.forEach(s=>s.observations.forEach(o=>rows.push([c.name,s.name,o.date,o.technical,o.problem,o.independence,o.notes]))));
  const csv='\ufeff'+rows.map(r=>r.map(csvEscape).join(';')).join('\r\n');
  download('IT-Class-Tracker-observations.csv',csv,'text/csv;charset=utf-8');
 }
@@ -224,7 +227,6 @@ $('studentBack').onclick=renderClass;
 $('renameClass').onclick=()=>{const c=cls(),n=prompt('New class name:',c.name);if(n&&n.trim()){c.name=n.trim();persist();renderClass()}};
 document.querySelectorAll('.rating').forEach(group=>group.addEventListener('click',e=>{if(e.target.dataset.value!==undefined)setRating(group.dataset.rating,e.target.dataset.value)}));
 $('saveObservation').onclick=saveObs;$('clearForm').onclick=clearForm;
-$('nextStudent').onclick=()=>{const c=cls(),idx=c.students.findIndex(s=>s.id===currentStudentId);if(Object.values(ratings).some(v=>v!==null)||$('topic').value||$('notes').value){if(!confirm('You have an unsaved observation. Leave without saving?'))return}if(idx>=0&&idx<c.students.length-1){currentStudentId=c.students[idx+1].id;renderStudent()}else alert('You have reached the end of the class list.')};
 $('backupBtn').onclick=backup;$('csvAllBtn').onclick=exportCSV;
 $('restoreFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const parsed=JSON.parse(await f.text());if(!parsed||!Array.isArray(parsed.classes))throw new Error('Invalid backup');if(!confirm('Restore this backup? This will replace all current app data.'))return;data=parsed;persist('Backup restored');renderHome();alert('Backup restored successfully.')}catch(err){alert('Could not restore this file. Please choose a valid IT Class Tracker JSON backup.')}e.target.value=''};
 load();renderHome();
